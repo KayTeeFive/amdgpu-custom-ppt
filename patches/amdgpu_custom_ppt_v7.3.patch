@@ -23,9 +23,9 @@
 +	snprintf(fw_name, sizeof(fw_name), "amdgpu/custom_ppt_%04x_%04x.bin",
 +		 adev->pdev->vendor, adev->pdev->device);
 +
-+	ret = request_firmware(&fw, fw_name, adev->dev);
++	ret = firmware_request_nowarn(&fw, fw_name, adev->dev);
 +	if (ret) {
-+		dev_info(adev->dev, "[SMU v11] no custom pptable %s (%d)\n",
++		dev_dbg(adev->dev, "[SMU v11] no custom pptable %s (%d)\n",
 +			 fw_name, ret);
 +		return ret;
 +	}
