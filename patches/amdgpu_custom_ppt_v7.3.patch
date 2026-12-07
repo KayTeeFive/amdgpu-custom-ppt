@@ -1,6 +1,6 @@
 --- a/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
 +++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
-@@ -192,6 +192,49 @@
+@@ -192,6 +192,60 @@
  	return -EIO;
  }
  
@@ -8,6 +8,7 @@
 +{
 +	struct smu_table_context *smu_table = &smu->smu_table;
 +	struct amdgpu_device *adev = smu->adev;
++	const struct atom_common_table_header *hdr;
 +	const struct firmware *fw;
 +	char fw_name[64];
 +	int ret;
@@ -26,8 +27,18 @@
 +	ret = firmware_request_nowarn(&fw, fw_name, adev->dev);
 +	if (ret) {
 +		dev_dbg(adev->dev, "[SMU v11] no custom pptable %s (%d)\n",
-+			 fw_name, ret);
++			fw_name, ret);
 +		return ret;
++	}
++
++	hdr = (const struct atom_common_table_header *)fw->data;
++	if (fw->size < sizeof(*hdr) ||
++	    le16_to_cpu(hdr->structuresize) != fw->size) {
++		dev_err(adev->dev,
++			"[SMU v11] custom pptable %s rejected: file size %zu does not match header, using default\n",
++			fw_name, fw->size);
++		release_firmware(fw);
++		return -EINVAL;
 +	}
 +
 +	smu_table->hardcode_pptable = kmemdup(fw->data, fw->size, GFP_KERNEL);
@@ -50,7 +61,7 @@
  int smu_v11_0_setup_pptable(struct smu_context *smu)
  {
  	struct amdgpu_device *adev = smu->adev;
-@@ -201,6 +244,10 @@
+@@ -201,6 +255,10 @@
  	int ret, index;
  	void *table;
  
