@@ -1,0 +1,48 @@
+--- a/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
++++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
+@@ -192,6 +192,34 @@
+ 	return -EIO;
+ }
+ 
++static int smu_v11_custom_pptable(struct smu_context *smu)
++{
++	struct amdgpu_device *adev = smu->adev;
++	const struct firmware *fw;
++	char fw_name[64];
++	int ret;
++
++	/* amdgpu/custom_ppt_1002_743f.bin */
++	snprintf(fw_name, sizeof(fw_name), "amdgpu/custom_ppt_%04x_%04x.bin",
++		 adev->pdev->vendor, adev->pdev->device);
++
++	ret = request_firmware(&fw, fw_name, adev->dev);
++	if (ret) {
++		dev_info(adev->dev, "[SMU v11] no custom pptable %s (%d)\n",
++			 fw_name, ret);
++		return ret;
++	}
++
++	dev_info(adev->dev, "[SMU v11] using custom pptable %s (size=%zu)\n",
++		 fw_name, fw->size);
++
++	/* fw is intentionally not released: power_play_table points into it */
++	smu->smu_table.power_play_table = (void *)fw->data;
++	smu->smu_table.power_play_table_size = fw->size;
++
++	return 0;
++}
++
+ int smu_v11_0_setup_pptable(struct smu_context *smu)
+ {
+ 	struct amdgpu_device *adev = smu->adev;
+@@ -201,6 +229,10 @@
+ 	int ret, index;
+ 	void *table;
+ 
++	ret = smu_v11_custom_pptable(smu);
++	if (!ret)
++		return 0;
++
+ 	if (!amdgpu_sriov_vf(adev) &&
+ 	    smu->smu_table.boot_values.pp_table_id > 0) {
+ 		ret = smu_cmn_get_pptable_from_firmware(smu, &table, &size,
