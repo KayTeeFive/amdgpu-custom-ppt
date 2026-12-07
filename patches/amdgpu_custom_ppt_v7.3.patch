@@ -1,15 +1,23 @@
 --- a/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
 +++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
-@@ -192,6 +192,34 @@
+@@ -192,6 +192,49 @@
  	return -EIO;
  }
  
 +static int smu_v11_custom_pptable(struct smu_context *smu)
 +{
++	struct smu_table_context *smu_table = &smu->smu_table;
 +	struct amdgpu_device *adev = smu->adev;
 +	const struct firmware *fw;
 +	char fw_name[64];
 +	int ret;
++
++	/*
++	 * Already loaded on a previous hw_init (resume, GPU reset) or set via
++	 * sysfs pp_table: keep it. Freed in smu_v11_0_fini_smc_tables().
++	 */
++	if (smu_table->hardcode_pptable)
++		return 0;
 +
 +	/* amdgpu/custom_ppt_1002_743f.bin */
 +	snprintf(fw_name, sizeof(fw_name), "amdgpu/custom_ppt_%04x_%04x.bin",
@@ -22,12 +30,19 @@
 +		return ret;
 +	}
 +
++	smu_table->hardcode_pptable = kmemdup(fw->data, fw->size, GFP_KERNEL);
++	if (!smu_table->hardcode_pptable) {
++		release_firmware(fw);
++		return -ENOMEM;
++	}
++
++	smu_table->power_play_table = smu_table->hardcode_pptable;
++	smu_table->power_play_table_size = fw->size;
++
 +	dev_info(adev->dev, "[SMU v11] using custom pptable %s (size=%zu)\n",
 +		 fw_name, fw->size);
 +
-+	/* fw is intentionally not released: power_play_table points into it */
-+	smu->smu_table.power_play_table = (void *)fw->data;
-+	smu->smu_table.power_play_table_size = fw->size;
++	release_firmware(fw);
 +
 +	return 0;
 +}
@@ -35,7 +50,7 @@
  int smu_v11_0_setup_pptable(struct smu_context *smu)
  {
  	struct amdgpu_device *adev = smu->adev;
-@@ -201,6 +229,10 @@
+@@ -201,6 +244,10 @@
  	int ret, index;
  	void *table;
  
