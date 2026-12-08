@@ -85,47 +85,64 @@ By UPP:
 
 ## Custom PowerPlay Table naming convention
 
-Please, strictly follow naming convention:
-```
-custom_ppt_<VID>_<PID>.mct
-custom_ppt_<VID>_<PID>.bin
-```
-Where:
-- VID = vendor ID (hexadecimal)
-- PID = device ID (hexadecimal)
+Please, strictly follow naming convention. The patched kernel looks for files in `/lib/firmware/amdgpu/` in this order:
+
+1. Board specific (recommended):
+    ```
+    custom_ppt_<VID>_<PID>_rev<REV>_sub<SVID>_<SDID>.bin
+    ```
+2. Any board with this GPU (fallback):
+    ```
+    custom_ppt_<VID>_<PID>.bin
+    ```
+
+Where (all values are lowercase hexadecimal, without `0x`):
+- VID = vendor ID, 4 digits
+- PID = device ID, 4 digits
+- REV = PCI revision, 2 digits
+- SVID = subsystem vendor ID (board vendor), 4 digits
+- SDID = subsystem device ID (board model), 4 digits
+
+The first file found is used; the fallback is checked only if the board specific file is missing.
 
 Example #1: `custom_ppt_1002_743f.bin`
 
-Example #2: `custom_ppt_1002_743f.mct`
+Example #2: `custom_ppt_1002_743f_revc7_sub1da2_e457.bin` (illustrative values, check your own card)
 
-Kernel patches are expecting exactly `custom_ppt_<VID>_<PID>.bin` naming convention
+MorePowerTool files (`custom_ppt_<VID>_<PID>.mpt`) may use the same naming, but only `.bin` is loaded by the kernel.
 
-### VID/PID in Custom PowerPlay Tables
-
-Each custom PowerPlay Table file uses a naming convention based on the GPU's Vendor ID (VID) and Device ID (PID):
-```
-custom_ppt_<VID>_<PID>.bin
-```
+### Why VID/PID and board IDs
 
 #### Purpose
 This ensures that PowerPlay Table collisions are avoided when multiple AMD GPUs are installed in the system.
 
-Without correct VID/PID matching, the driver may load the wrong PPT for a GPU, leading to:
+VID/PID identifies only the GPU chip, not the board. For example, RX 6400 and RX 6500 XT share `1002:743f`, and boards from different vendors (Sapphire, Dell, ...) have different VRM, power limits and cooling. A board specific name guarantees that the table is applied only to the exact card it was made for.
+
+Without correct matching, the driver may load the wrong PPT for a GPU, leading to:
 - Incorrect clock/voltage settings
 - GPU instability or crashes
 - Unexpected SMU behavior
 
-#### Recommendation
-Always verify the VID/PID for your GPU before creating or naming a custom PowerPlay Table. Use tools like:
-```
-lspci -nn | grep VGA
-```
+The kernel only checks that the file size matches the table header. It cannot detect a table made for another GPU or board.
 
-Example:
+#### Recommendation
+Always verify the IDs of your GPU before creating or naming a custom PowerPlay Table:
 ```
-1002:743f → Vendor ID: 1002, Device ID: 743f
+$ lspci -nn | grep VGA
+03:00.0 VGA compatible controller [0300]: ... [1002:743f] (rev c7)
+
+$ cat /sys/class/drm/card0/device/{vendor,device,revision,subsystem_vendor,subsystem_device}
+0x1002
+0x743f
+0xc7
+0x1da2
+0xe457
 ```
-Then name the PPT accordingly:
+Then name the PPT accordingly (drop `0x`):
+```
+custom_ppt_1002_743f_revc7_sub1da2_e457.bin
+```
+or, for any board with this GPU:
 ```
 custom_ppt_1002_743f.bin
 ```

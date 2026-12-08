@@ -23,11 +23,13 @@ Use these instructions only if you understand the risks and are comfortable trou
 
 There are two main ways (known to me) to modify AMD PowerPlay Tables:
 1. Using [UPP](https://github.com/sibradzic/upp) to modify `/sys/class/drm/card0/device/pp_table` via sysfs.
-2. Using a custom kernel with a patched amdgpu driver and loading a custom_ppt_1002_743f.bin file during early boot.
+2. Using a custom kernel with a patched amdgpu driver and loading a custom PowerPlay Table (e.g. `custom_ppt_1002_743f.bin`) while the driver initializes the SMU.
 
 ⚠️ Method 1 is unstable and can cause GPU freezes.
 
 ✅ Method 2 (custom kernel + patched `amdgpu`) is recommended.
+
+**Supported GPUs (method 2):** only GPUs with SMU v11: Navi 1x (RX 5000), Navi 2x (RX 6000), Arcturus (MI100). RDNA3 (RX 7000) and RDNA4 (RX 9000) are not affected by the patch. See [Supported GPUs](patches/README.md#supported-gpus).
 
 ## Setup AMDGPU module PowerPlay Feature Mask
 
@@ -72,14 +74,23 @@ Using a patched AMDGPU driver allows you to **load a custom PowerPlay Table duri
 
 - Must be a binary file.
 - Must be placed in `/lib/firmware/amdgpu/`.
-- Must follow the naming template:
+- Must follow one of the naming templates (the first one found is used):
     ```
-    custom_ppt_<VID>_<PID>.bin
+    custom_ppt_<VID>_<PID>_rev<REV>_sub<SVID>_<SDID>.bin   # specific board (recommended)
+    custom_ppt_<VID>_<PID>.bin                             # any board with this GPU
     ```
-Where:
-- VID = vendor ID (hexadecimal)
-- PID = device ID (hexadecimal)
+Where (lowercase hexadecimal, without `0x`):
+- VID = vendor ID
+- PID = device ID
+- REV = PCI revision
+- SVID / SDID = subsystem vendor / device ID (board)
+
 Example: custom_ppt_1002_743f.bin
+
+Details: [naming convention](ppt/README.md#custom-powerplay-table-naming-convention).
+
+- File size must match the size in the table header, otherwise the file is rejected and the default table is used.
+- When a custom table is used, the kernel prints a warning and is tainted (`I` flag). See [Patch Behavior](patches/README.md#patch-behavior-73).
 
 ### Steps to Use Custom PowerPlay Table
 
