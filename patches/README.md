@@ -69,7 +69,13 @@ echo 'file smu_v11_0.c +p' > /sys/kernel/debug/dynamic_debug/control
 - no size validation, no taint, VID/PID naming only.
 
 ## Steps to Build a Custom Kernel
-It is recommended to build a custom kernel to modify and test the `amdgpu` module safely:
+It is recommended to build a custom kernel to modify and test the `amdgpu` module safely.
+
+Steps 4–6 are automated by [build_kernel.sh](../scripts/build_kernel.sh):
+```
+scripts/build_kernel.sh /usr/src/linux-7.3.6
+```
+
 1. Install Build Dependencies:
     ```
     apt build-dep linux
@@ -121,6 +127,12 @@ You can rebuild only the amdgpu driver without recompiling the entire kernel.
 ⚠️ Note: The first time you build with changes, all GPU/DRM modules may be rebuilt.
 
 Subsequent builds that modify only amdgpu will rebuild just this module.
+
+All steps below are automated by [build_modules.sh](../scripts/build_modules.sh) (run as root, the kernel must be built and installed first):
+```
+scripts/build_modules.sh /usr/src/linux-7.3.6
+```
+The script also signs the module with the key of the built kernel, so it does not taint the kernel with `module verification failed`.
 
 1. Enter Kernel Source Directory:
     ```
