@@ -58,58 +58,101 @@ Debug messages for missing files can be enabled with dynamic debug:
 echo 'file smu_v11_0.c +p' > /sys/kernel/debug/dynamic_debug/control
 ```
 
-## Steps to Build a Custom Kernel
-It is recommended to build a custom kernel to modify and test the `amdgpu` module safely.
+## Building a Custom Kernel
 
-Steps 4–6 are automated by [build_kernel.sh](../scripts/build_kernel.sh):
-```
-scripts/build_kernel.sh /usr/src/linux-7.3.6
+The build runs as a regular user, `sudo` is needed only for installing packages.
+In the examples below the kernel sources are in `~/src/linux-source-7.3`; adjust the version to yours.
+
+### Requirements
+
+- Debian with kernel 7.3.x (Forky / Testing)
+- ~20 GB of free disk space; a full build with Debian config takes from 30 minutes to several hours
+- Secure Boot disabled (or your own MOK key): a self-built kernel is not signed by Debian and will not boot with Secure Boot enabled
+- `deb-src` entries enabled in APT sources (for `apt build-dep`)
+
+### Quick Start
+
+```bash
+# 1. Build dependencies
+sudo apt build-dep linux
+
+# 2. Kernel sources (Debian package, already patched by Debian)
+sudo apt install linux-source-7.3
+mkdir -p ~/src && cd ~/src
+tar xf /usr/src/linux-source-7.3.tar.xz
+
+# 3. Patch + config + build .deb packages
+~/github/amdgpu-custom-ppt/scripts/build_kernel.sh ~/src/linux-source-7.3
+
+# 4. Install
+sudo dpkg -i ~/src/linux-image-7.3.6-custom_*.deb ~/src/linux-headers-7.3.6-custom_*.deb
+
+# 5. Custom PowerPlay Table + initramfs hook
+sudo install -m 0755 ~/github/amdgpu-custom-ppt/scripts/initramfs-hook-amdgpu-custom-ppt.sh /etc/initramfs-tools/hooks/amdgpu-custom-ppt
+sudo cp custom_ppt_1002_743f.bin /lib/firmware/amdgpu/
+sudo update-initramfs -k 7.3.6-custom -u
+
+# 6. Reboot into 7.3.6-custom, then check
+dmesg | grep -i "custom pptable"
+cat /proc/sys/kernel/tainted
 ```
 
-1. Install Build Dependencies:
+[build_kernel.sh](../scripts/build_kernel.sh) arguments:
+```
+build_kernel.sh [KERNEL_SRC_DIR] [PATCH]
+  KERNEL_SRC_DIR  default: /usr/src/linux-7.3.6
+  PATCH           default: ../patches/amdgpu_custom_ppt_v7.3.patch
+  LOCALVERSION    env, kernel version suffix, default: -custom
+```
+The script is safe to re-run: an already applied patch is skipped, and the existing `.config` is kept.
+
+⚠️ If the source tree was built before with another config, run `make distclean` first, otherwise the old `.config` is reused.
+
+### Manual Steps
+
+What `build_kernel.sh` does, step by step:
+
+1. Enter the kernel source directory:
     ```
-    apt build-dep linux
+    cd ~/src/linux-source-7.3
     ```
-2. Download Debian Kernel Sources:
+2. Apply the patch:
     ```
-    cd /usr/src
-    apt source linux
-    ```
-3. Enter Kernel Source Directory located in `/usr/src/linux-7.x.x`:
-    ```
-    cd /usr/src/linux-7.3.6
-    ```
-   _(Replace 7.3.6 with your actual kernel version)_
-4. Apply patch:
-    ```
+    patch -p1 --dry-run < amdgpu_custom_ppt_v7.3.patch   # check only
     patch -p1 < amdgpu_custom_ppt_v7.3.patch
     ```
-   - to revert patch: `patch -p1 -R < amdgpu_custom_ppt_v7.3.patch`
-   - check first without changes: `patch -p1 --dry-run < amdgpu_custom_ppt_v7.3.patch`
-5. Use the configuration of the running kernel:
+   To revert: `patch -p1 -R < amdgpu_custom_ppt_v7.3.patch`
+3. Use the configuration of the running kernel:
     ```
     cp /boot/config-$(uname -r) .config
     make olddefconfig
     ```
-6. Build the Kernel with Custom Suffix:
+4. Build Debian packages with a custom version suffix:
     ```
     make -j$(nproc) bindeb-pkg LOCALVERSION=-custom
     ```
-7. Install the DEB Packages:
+   Packages are created in the parent directory (`~/src`).
+5. Install the packages and reboot:
     ```
-    cd /usr/src
-    dpkg -i linux-headers-7.3.6-custom_*.deb linux-image-7.3.6-custom_*.deb
+    sudo dpkg -i ../linux-image-7.3.6-custom_*.deb ../linux-headers-7.3.6-custom_*.deb
     ```
-8. Reboot
-9. Verify the patched driver is active:
+6. Verify the patched driver is active:
     ```
     dmesg | grep -i "custom pptable"
     ```
-   Without a custom PowerPlay Table in `/lib/firmware/amdgpu/` nothing is printed: this is expected, the default table is used.
+   Without a Custom PowerPlay Table in `/lib/firmware/amdgpu/` nothing is printed: this is expected, the default table is used.
 
 **Next steps:**
 - place the Custom PowerPlay Table binary (e.g. `custom_ppt_1002_743f.bin`) into `/lib/firmware/amdgpu/`
 - add the Custom PowerPlay Table into initramfs, see [Initramfs hook](#initramfs-hook-add-custom-powerplay-table-into-initramfs)
+
+### Alternative: `apt source linux`
+
+Instead of the `linux-source-7.3` package you can download the sources with `apt source linux`. The directory is then `linux-7.3.6` (default of `build_kernel.sh`):
+```
+cd ~/src && apt source linux
+~/github/amdgpu-custom-ppt/scripts/build_kernel.sh ~/src/linux-7.3.6
+```
 
 # Rebuilding Patched AMDGPU Driver
 You can rebuild only the amdgpu driver without recompiling the entire kernel.
@@ -120,15 +163,14 @@ Subsequent builds that modify only amdgpu will rebuild just this module.
 
 All steps below are automated by [build_modules.sh](../scripts/build_modules.sh) (run as root, the kernel must be built and installed first):
 ```
-scripts/build_modules.sh /usr/src/linux-7.3.6
+sudo ~/github/amdgpu-custom-ppt/scripts/build_modules.sh ~/src/linux-source-7.3
 ```
 The script also signs the module with the key of the built kernel, so it does not taint the kernel with `module verification failed`.
 
 1. Enter Kernel Source Directory:
     ```
-    cd /usr/src/linux-7.3.6
+    cd ~/src/linux-source-7.3
     ```
-   _(Replace 7.3.6 with your actual kernel version)_
 2. Re-apply Patches:
    - apply: `patch -p1 < amdgpu_custom_ppt_v7.3.patch`
    - revert: `patch -p1 -R < amdgpu_custom_ppt_v7.3.patch`
@@ -165,7 +207,11 @@ The script also signs the module with the key of the built kernel, so it does no
 
 Hook script works only with Custom PowerPlay Tables located in `/lib/firmware/amdgpu/` and copies all `custom_ppt_*.bin` files (both naming variants).
 
-1. Place script [custom_firmware_ppt](../scripts/custom_firmware_ppt) into `/etc/initramfs-tools/hooks/`
+1. Install the hook script [initramfs-hook-amdgpu-custom-ppt.sh](../scripts/initramfs-hook-amdgpu-custom-ppt.sh) as `/etc/initramfs-tools/hooks/amdgpu-custom-ppt`:
+    ```
+    sudo install -m 0755 scripts/initramfs-hook-amdgpu-custom-ppt.sh /etc/initramfs-tools/hooks/amdgpu-custom-ppt
+    ```
+   The installed name must contain only letters, digits, `_`, `-` and `.`, otherwise initramfs-tools ignores the hook. If there are no Custom PowerPlay Tables, the hook does nothing.
 2. Place **Custom PowerPlay Table** into `/lib/firmware/amdgpu/`
 3. Update Initramfs:
     ```
