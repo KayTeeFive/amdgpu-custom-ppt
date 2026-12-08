@@ -24,7 +24,6 @@ amdgpu 0000:03:00.0: amdgpu: SMU is initialized successfully!
 | Patch | Kernel | Format | Status |
 |-------|--------|--------|--------|
 | [amdgpu_custom_ppt_v7.3.patch](amdgpu_custom_ppt_v7.3.patch) | 7.3.x (Debian Forky) | `-p1` | ✅ current |
-| [amdgpu_custom_ppt_v6.12.57.patch](amdgpu_custom_ppt_v6.12.57.patch) | 6.12.x (Debian Trixie), 6.17.x | `-p0` | ⚠️ legacy, see below |
 
 ## Supported GPUs
 
@@ -35,7 +34,6 @@ amdgpu 0000:03:00.0: amdgpu: SMU is initialized successfully!
 
 Not affected:
 - RDNA3 (RX 7000, SMU v13.0.0/13.0.7) and RDNA4 (RX 9000, SMU v14): these load the PowerPlay Table from PMFW, not via the patched code path.
-- The legacy 6.12 patch also hooks `smu_v13_0_setup_pptable()`, but that function is used only by Aldebaran (Instinct MI200). This hook was dropped in the 7.3 patch.
 
 ## Patch Behavior (7.3)
 
@@ -59,14 +57,6 @@ Debug messages for missing files can be enabled with dynamic debug:
 ```
 echo 'file smu_v11_0.c +p' > /sys/kernel/debug/dynamic_debug/control
 ```
-
-### Legacy 6.12 patch limitations
-
-`amdgpu_custom_ppt_v6.12.57.patch` is kept for reference only. Known issues:
-- leaks the firmware buffer and re-reads the file on every S3 resume / GPU reset;
-- overrides tables written via sysfs `pp_table` after `smu_reset`;
-- prints `failed to load` warnings when the file is missing;
-- no size validation, no taint, VID/PID naming only.
 
 ## Steps to Build a Custom Kernel
 It is recommended to build a custom kernel to modify and test the `amdgpu` module safely.
