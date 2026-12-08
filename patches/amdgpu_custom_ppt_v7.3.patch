@@ -1,6 +1,6 @@
 --- a/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
 +++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
-@@ -192,6 +192,60 @@
+@@ -192,6 +192,62 @@
  	return -EIO;
  }
  
@@ -50,8 +50,10 @@
 +	smu_table->power_play_table = smu_table->hardcode_pptable;
 +	smu_table->power_play_table_size = fw->size;
 +
-+	dev_info(adev->dev, "[SMU v11] using custom pptable %s (size=%zu)\n",
++	dev_warn(adev->dev,
++		 "[SMU v11] USING CUSTOM PPTABLE %s (size=%zu): not validated by AMD, may be unstable\n",
 +		 fw_name, fw->size);
++	add_taint(TAINT_FIRMWARE_WORKAROUND, LOCKDEP_STILL_OK);
 +
 +	release_firmware(fw);
 +
@@ -61,7 +63,7 @@
  int smu_v11_0_setup_pptable(struct smu_context *smu)
  {
  	struct amdgpu_device *adev = smu->adev;
-@@ -201,6 +255,10 @@
+@@ -201,6 +257,10 @@
  	int ret, index;
  	void *table;
  
