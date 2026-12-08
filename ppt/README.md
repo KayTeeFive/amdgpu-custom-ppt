@@ -107,7 +107,9 @@ The first file found is used; the fallback is checked only if the board specific
 
 Example #1: `custom_ppt_1002_743f.bin`
 
-Example #2: `custom_ppt_1002_743f_revc7_sub1da2_e457.bin` (illustrative values, check your own card)
+Example #2: `custom_ppt_1002_743f_revc7_sub1da2_e458.bin` (Sapphire RX 6400)
+
+Files must be plain (uncompressed) `.bin`; `.bin.zst` / `.bin.xz` are not loaded.
 
 MorePowerTool files (`custom_ppt_<VID>_<PID>.mpt`) may use the same naming, but only `.bin` is loaded by the kernel.
 
@@ -136,11 +138,11 @@ $ cat /sys/class/drm/card0/device/{vendor,device,revision,subsystem_vendor,subsy
 0x743f
 0xc7
 0x1da2
-0xe457
+0xe458
 ```
 Then name the PPT accordingly (drop `0x`):
 ```
-custom_ppt_1002_743f_revc7_sub1da2_e457.bin
+custom_ppt_1002_743f_revc7_sub1da2_e458.bin
 ```
 or, for any board with this GPU:
 ```

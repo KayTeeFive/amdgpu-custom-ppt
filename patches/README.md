@@ -45,6 +45,8 @@ On SMU initialization the driver looks in `/lib/firmware/amdgpu/` for a custom P
 See [naming convention](../ppt/README.md#custom-powerplay-table-naming-convention).
 
 - **No file**: the default PowerPlay Table (VBIOS / SMU firmware) is used silently, nothing is printed to dmesg.
+- Files must be plain (uncompressed) `.bin` located directly in `/lib/firmware/amdgpu/`. The driver checks that the file exists before asking the firmware loader, because the loader prints `firmware: failed to load ...` for every missing file (even with `firmware_request_nowarn()`). As a result `.bin.zst` / `.bin.xz`, `/lib/firmware/updates/` and the `firmware_class.path` directory are not used for custom tables.
+- The board specific file is checked first; the fallback is used only if the board specific file does not exist.
 - **File found**: the size must match `usStructureSize` from the table header, otherwise the file is rejected with an error and the default table is used:
     ```
     amdgpu 0000:03:00.0: amdgpu: [SMU v11] custom pptable amdgpu/custom_ppt_1002_743f.bin rejected: file size 2000 does not match header, using default
