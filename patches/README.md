@@ -37,16 +37,29 @@ Not affected:
 
 ## Patch Behavior (7.3)
 
-On SMU initialization the driver looks in `/lib/firmware/amdgpu/` for a custom PowerPlay Table, from the most specific name to the generic one:
+The feature is enabled only with the module parameter `amdgpu.custom_pptable=1` (default `0`). Without it the patched driver behaves like a stock one and does not look for any files:
+```
+amdgpu.custom_pptable=1                       # kernel command line
+options amdgpu custom_pptable=1               # /etc/modprobe.d/amdgpu.conf
+cat /sys/module/amdgpu/parameters/custom_pptable   # current value (read-only)
+```
+
+With the parameter enabled, on SMU initialization the driver looks in `/lib/firmware/amdgpu/` for a custom PowerPlay Table, from the most specific name to the generic one:
 
 1. `custom_ppt_<vid>_<did>_rev<rev>_sub<svid>_<sdid>.bin`: one specific board
 2. `custom_ppt_<vid>_<did>.bin`: any board with this GPU (fallback)
 
 See [naming convention](../ppt/README.md#custom-powerplay-table-naming-convention).
 
-- **No file**: the default PowerPlay Table (VBIOS / SMU firmware) is used silently, nothing is printed to dmesg.
-- Files must be plain (uncompressed) `.bin` located directly in `/lib/firmware/amdgpu/`. The driver checks that the file exists before asking the firmware loader, because the loader prints `firmware: failed to load ...` for every missing file (even with `firmware_request_nowarn()`). As a result `.bin.zst` / `.bin.xz`, `/lib/firmware/updates/` and the `firmware_class.path` directory are not used for custom tables.
-- The board specific file is checked first; the fallback is used only if the board specific file does not exist.
+- The board specific file is checked first; the fallback is used only if the board specific file is not found.
+- **Missing file name**: the kernel firmware loader prints a line for every name that was not found, once per tried variant (`.bin`, `.bin.zst`, `.bin.xz`; the suffix is not shown):
+    ```
+    amdgpu 0000:06:00.0: firmware: failed to load amdgpu/custom_ppt_1002_743f_revc7_sub1da2_e458.bin (-2)
+    amdgpu 0000:06:00.0: firmware: failed to load amdgpu/custom_ppt_1002_743f_revc7_sub1da2_e458.bin (-2)
+    amdgpu 0000:06:00.0: firmware: failed to load amdgpu/custom_ppt_1002_743f_revc7_sub1da2_e458.bin (-2)
+    amdgpu 0000:06:00.0: [SMU v11] USING CUSTOM PPTABLE amdgpu/custom_ppt_1002_743f.bin (size=2690): not validated by AMD, may be unstable
+    ```
+  This is expected with `amdgpu.custom_pptable=1`: here the board specific file is missing and the fallback is used. If neither file exists, the same lines are printed for both names and the default PowerPlay Table (VBIOS / SMU firmware) is used. These lines are printed by the firmware loader itself and cannot be suppressed by `firmware_request_nowarn()`. Without the parameter nothing is printed.
 - **File found**: the size must match `usStructureSize` from the table header, otherwise the file is rejected with an error and the default table is used:
     ```
     amdgpu 0000:03:00.0: amdgpu: [SMU v11] custom pptable amdgpu/custom_ppt_1002_743f.bin rejected: file size 2000 does not match header, using default
@@ -94,7 +107,12 @@ sudo install -m 0755 ~/github/amdgpu-custom-ppt/scripts/initramfs-hook-amdgpu-cu
 sudo cp custom_ppt_1002_743f.bin /lib/firmware/amdgpu/
 sudo update-initramfs -k 7.3.6-custom -u
 
-# 6. Reboot into 7.3.6-custom, then check
+# 6. Enable loading: add amdgpu.custom_pptable=1 to GRUB_CMDLINE_LINUX_DEFAULT
+sudo nano /etc/default/grub
+sudo update-grub
+
+# 7. Reboot into 7.3.6-custom, then check
+cat /sys/module/amdgpu/parameters/custom_pptable    # Y
 dmesg | grep -i "custom pptable"
 cat /proc/sys/kernel/tainted
 ```
@@ -142,7 +160,7 @@ What `build_kernel.sh` does, step by step:
     ```
     dmesg | grep -i "custom pptable"
     ```
-   Without a Custom PowerPlay Table in `/lib/firmware/amdgpu/` nothing is printed: this is expected, the default table is used.
+   Without `amdgpu.custom_pptable=1` nothing is printed: this is expected, the patched driver behaves like a stock one and uses the default table.
 
 **Next steps:**
 - place the Custom PowerPlay Table binary (e.g. `custom_ppt_1002_743f.bin`) into `/lib/firmware/amdgpu/`
@@ -205,7 +223,7 @@ The script also signs the module with the key of the built kernel, so it does no
 
 # Initramfs HOOK: Add Custom PowerPlay Table into Initramfs
 
-`amdgpu` is usually loaded from initramfs, so the Custom PowerPlay Table must be there too. Otherwise the driver silently uses the default table.
+`amdgpu` is usually loaded from initramfs, so the Custom PowerPlay Table must be there too. Otherwise the driver does not find it and uses the default table.
 
 Hook script works only with Custom PowerPlay Tables located in `/lib/firmware/amdgpu/` and copies all `custom_ppt_*.bin` files (both naming variants).
 

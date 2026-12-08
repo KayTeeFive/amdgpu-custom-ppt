@@ -1,9 +1,14 @@
 --- a/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
 +++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/smu_v11_0.c
-@@ -192,6 +192,76 @@
+@@ -192,6 +192,84 @@
  	return -EIO;
  }
  
++static bool amdgpu_custom_pptable;
++module_param_named(custom_pptable, amdgpu_custom_pptable, bool, 0444);
++MODULE_PARM_DESC(custom_pptable,
++		 "Load custom PowerPlay Table from /lib/firmware/amdgpu/custom_ppt_*.bin (0 = disabled (default), 1 = enabled)");
++
 +static int smu_v11_custom_pptable(struct smu_context *smu)
 +{
 +	struct smu_table_context *smu_table = &smu->smu_table;
@@ -13,6 +18,9 @@
 +	const struct firmware *fw;
 +	char fw_name[64];
 +	int ret;
++
++	if (!amdgpu_custom_pptable)
++		return -ENOENT;
 +
 +	/*
 +	 * Already loaded on a previous hw_init (resume, GPU reset) or set via
@@ -77,7 +85,7 @@
  int smu_v11_0_setup_pptable(struct smu_context *smu)
  {
  	struct amdgpu_device *adev = smu->adev;
-@@ -201,6 +271,10 @@
+@@ -201,6 +279,10 @@
  	int ret, index;
  	void *table;
  

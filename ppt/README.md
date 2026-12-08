@@ -109,8 +109,6 @@ Example #1: `custom_ppt_1002_743f.bin`
 
 Example #2: `custom_ppt_1002_743f_revc7_sub1da2_e458.bin` (Sapphire RX 6400)
 
-Files must be plain (uncompressed) `.bin`; `.bin.zst` / `.bin.xz` are not loaded.
-
 MorePowerTool files (`custom_ppt_<VID>_<PID>.mpt`) may use the same naming, but only `.bin` is loaded by the kernel.
 
 ### Why VID/PID and board IDs

@@ -70,6 +70,26 @@ For reference, see:
 ## PowerPlay Table via Patched AMDGPU Module
 Using a patched AMDGPU driver allows you to **load a custom PowerPlay Table during early boot**, which is **stable**.
 
+The feature is **disabled by default**: the patched kernel behaves like a stock one until it is enabled with the `amdgpu.custom_pptable=1` module parameter.
+
+### Enable Custom PowerPlay Table loading
+
+Kernel command line (GRUB), together with the feature mask:
+```
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash amdgpu.ppfeaturemask=0xffffffff amdgpu.custom_pptable=1"
+```
+or module settings in `/etc/modprobe.d/amdgpu.conf`:
+```
+options amdgpu ppfeaturemask=0xffffffff custom_pptable=1
+```
+If `amdgpu` is loaded from initramfs, run `update-initramfs -u` after changing `/etc/modprobe.d/`.
+
+Check the current value (`Y` = enabled):
+```
+cat /sys/module/amdgpu/parameters/custom_pptable
+```
+To roll back to the default PowerPlay Table, remove the parameter and reboot: no need to delete the file or rebuild initramfs.
+
 ### Rules for Custom PowerPlay Table
 
 - Must be a binary file.
@@ -94,7 +114,7 @@ Details: [naming convention](ppt/README.md#custom-powerplay-table-naming-convent
 
 ### Steps to Use Custom PowerPlay Table
 
-1. Enable AMDGPU PowerPlay Feature Mask
+1. Enable AMDGPU PowerPlay Feature Mask and `amdgpu.custom_pptable=1`: [Enable Custom PowerPlay Table loading](#enable-custom-powerplay-table-loading)
 2. Build or Rebuild AMDGPU
    - Build kernel with patched `amdgpu` module: [Build custom kernel](patches/README.md#building-a-debian-kernel-with-patched-amdgpu-driver)
    - Rebuild only `amdgpu` module: [ReBuild AMDGPU driver](patches/README.md#rebuilding-patched-amdgpu-driver)
